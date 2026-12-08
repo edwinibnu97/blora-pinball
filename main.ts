@@ -1,15 +1,20 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// BLORA PINBALL — pinball batik dari Blora, Jawa Tengah.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// Meja pinball 2D di canvas: dua flipper, bumper yang menyala, satu ramp,
+// slingshot dan lajur target, drain di bawah, dan tiga bola per permainan.
+// Rantai combo menaikkan pengali skor; setiap bola yang jatuh mengurangi
+// sisa bola sampai panel game over muncul. Suara disintesis dengan WebAudio,
+// partikel dan jejak bola memberi umpan balik di setiap pantulan.
+//
+// Game-nya sendiri adalah file statis di game/ (game/index.html dan modul
+// ES di game/src/, tanpa pustaka dan tanpa permintaan jaringan), dan program
+// ini menyerahkannya: menyalin game/ dan screenshots/ dari samping file ini
+// ke /output lalu menulis /output/dossier.json, ringkasan yang dibaca juri,
+// dengan pustaka make.fun yang di-vendor. Empat screenshot JPEG di
+// screenshots/ (yang pertama menurut nama jadi sampul).
+//
+// Jalankan lokal dengan `node serve.ts`, lalu buka http://localhost:8080.
+// Di luar kontainer grader, MAKEFUN_OUTPUT_DIR menggantikan /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -26,6 +31,55 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// ---- Blora table check: the pieces this entry promises, before the dossier ----
+
+/** The ES modules game/src/ must hold for the table to run in a browser. */
+const BLORA_SRC_MODULES = ['audio', 'config', 'input', 'main', 'particles', 'physics', 'random', 'render', 'shots', 'table', 'world'];
+
+/** Walk `dir`, counting its plain files and their bytes at every depth. */
+function bloraWalk(dir: string): { files: number; bytes: number } {
+  let files = 0;
+  let bytes = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const sub = bloraWalk(path);
+      files += sub.files;
+      bytes += sub.bytes;
+    } else if (entry.isFile()) {
+      files += 1;
+      bytes += lstatSync(path).size;
+    }
+  }
+  return { files, bytes };
+}
+
+/**
+ * Confirm the Blora table is whole before it is handed in: game/index.html
+ * exists, every expected module sits in game/src/, and screenshots/ holds
+ * four images. Prints a build summary (game name, game file count and size,
+ * screenshot count and names) and throws when a piece is missing, so the run
+ * stops here with the piece named instead of shipping a broken table.
+ */
+function validateBloraTable(root: string): void {
+  const gameDir = join(root, 'game');
+  if (!existsSync(join(gameDir, 'index.html'))) throw new Error('Blora Pinball: game/index.html is missing');
+  const srcDir = join(gameDir, 'src');
+  const missingModules = BLORA_SRC_MODULES.filter((name) => !existsSync(join(srcDir, `${name}.js`)));
+  if (missingModules.length > 0) throw new Error(`Blora Pinball: game/src/ is missing modules: ${missingModules.join(', ')}`);
+  const shotsDir = join(root, 'screenshots');
+  const shots = existsSync(shotsDir)
+    ? readdirSync(shotsDir).filter((name) => !name.startsWith('.') && /\.(png|jpe?g)$/i.test(name)).sort()
+    : [];
+  if (shots.length !== 4) throw new Error(`Blora Pinball: screenshots/ must hold 4 images, found ${shots.length}`);
+  const table = bloraWalk(gameDir);
+  console.log(`Blora Pinball: table OK — ${table.files} game files, ${table.bytes.toLocaleString('en-US')} bytes, ${shots.length} screenshots (${shots.join(', ')})`);
+}
+
+// The table must be whole before the dossier is built: a missing piece fails
+// the run here, with the piece named, instead of at the scorer.
+validateBloraTable(here);
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
