@@ -71,6 +71,11 @@ function playForward(world, seed, stop, capSeconds) {
   return false;
 }
 
+/** True while a burst, ring or popup is on screen: the frame catches the action mid-flight. */
+function fxActive(w) {
+  return w.particles.rings.some((r) => r.active) || w.particles.popups.some((p) => p.active);
+}
+
 /**
  * Set `world` to the named scene and return the screen to draw over it and the
  * best score to show. Any unknown name stages the cover.
@@ -78,22 +83,33 @@ function playForward(world, seed, stop, capSeconds) {
 export function stageShot(name, world) {
   world.reset();
   if (name === 'over') {
-    // Launch each ball (autopilot charge) but never flip: all three drain.
-    const pilot = createAutopilot();
-    const cap = Math.floor(300 / STEP);
-    for (let i = 0; i < cap; i += 1) {
-      const p = pilot(world);
-      // keep the launch, drop the flips
-      const input = { ...p, left: false, right: false };
-      world.step(STEP, input);
-      if (world.state.over) break;
+    // Phase 1: play properly (autopilot flips) until the score is worth showing,
+    // so GAME OVER reads as the end of a good run, not a 75-point flop.
+    // Phase 2: launch each ball but never flip: all three drain.
+    playForward(world, 7, (w) => w.state.score >= 1500, 150);
+    if (!world.state.over) {
+      const pilot = createAutopilot();
+      const cap = Math.floor(300 / STEP);
+      for (let i = 0; i < cap; i += 1) {
+        const p = pilot(world);
+        // keep the launch, drop the flips
+        const input = { ...p, left: false, right: false };
+        world.step(STEP, input);
+        if (world.state.over) break;
+      }
     }
     return { screen: SCREEN_OVER, best: Math.max(world.state.best, world.state.score) };
   }
 
   if (name === 'ramp') {
-    // Play until a ramp ride starts, then stop mid-ride so the ball is on the arc.
-    const ok = playForward(
+    // Phase 1: bank a real score first (a 25-point ramp frame says nothing).
+    // Phase 2: play until a ramp ride starts, then stop mid-ride so the ball is on the arc.
+    let ok = playForward(world, 7, (w) => w.state.score > 400, 60);
+    if (!ok && world.state.over) {
+      world.reset();
+      playForward(world, 7, (w) => w.state.score > 200, 45);
+    }
+    ok = playForward(
       world,
       7,
       (w) => {
@@ -110,14 +126,23 @@ export function stageShot(name, world) {
   }
 
   if (name === 'combo') {
-    // Play until a combo is running (2+ quick bumper hits) or the multiplier
-    // is up. If the game ends first, restart fresh so the frame is live play.
-    const ok = playForward(
+    // A live combo with a real score and the ball high, FX bursting.
+    let ok = playForward(
       world,
       11,
-      (w) => w.state.multiplier >= 2 || w.state.combo >= 2,
-      70,
+      (w) => w.state.score > 800 && (w.state.multiplier >= 2 || w.state.combo >= 3)
+        && w.physics.ball.y < 340 && fxActive(w),
+      90,
     );
+    if (!ok) {
+      if (world.state.over) world.reset();
+      ok = playForward(
+        world,
+        11,
+        (w) => w.state.multiplier >= 2 || w.state.combo >= 2,
+        70,
+      );
+    }
     if (!ok) {
       if (world.state.over) {
         world.reset();
@@ -129,13 +154,34 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: Math.max(world.state.best, world.state.score) };
   }
 
-  // cover: the most dramatic frame — ball high near the bumpers, score already moving
-  const ok = playForward(
+  // cover: the most dramatic frame — a four-figure score, the ball high near the
+  // bumpers, and a burst/ring/popup frozen mid-flight, so the still looks alive.
+  // Fallbacks loosen the rule but never return an empty kickoff.
+  let ok = playForward(
     world,
     7,
-    (w) => w.state.time > 14 && w.state.score > 600 && w.physics.ball.y < 340,
-    45,
+    (w) => w.state.score > 1000 && (w.state.multiplier >= 2 || w.state.combo >= 3)
+      && w.physics.ball.y < 340 && fxActive(w),
+    90,
   );
+  if (!ok) {
+    if (world.state.over) world.reset();
+    ok = playForward(
+      world,
+      7,
+      (w) => w.state.score > 900 && w.physics.ball.y < 340 && fxActive(w),
+      60,
+    );
+  }
+  if (!ok) {
+    if (world.state.over) world.reset();
+    ok = playForward(
+      world,
+      7,
+      (w) => w.state.time > 14 && w.state.score > 600 && w.physics.ball.y < 340,
+      45,
+    );
+  }
   if (!ok) {
     if (world.state.over) world.reset();
     playForward(world, 7, () => false, 22);

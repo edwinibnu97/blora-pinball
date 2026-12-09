@@ -34,9 +34,9 @@ export function createRenderer(canvas) {
     g.addColorStop(1, 'rgba(232,211,164,0.0)');
     c.fillStyle = g;
     c.fillRect(0, 0, FIELD.width, FIELD.height);
-    // parang: diagonal sine waves
+    // parang: diagonal sine waves — strong enough to read at thumbnail size
     c.strokeStyle = PALETTE.batikLine;
-    c.globalAlpha = 0.16;
+    c.globalAlpha = 0.3;
     c.lineWidth = LINE.detail;
     for (let row = -6; row < 14; row += 1) {
       c.beginPath();
@@ -47,8 +47,8 @@ export function createRenderer(canvas) {
       }
       c.stroke();
     }
-    // kawung: four-petal flowers on a grid, faint
-    c.globalAlpha = 0.1;
+    // kawung: four-petal flowers on a grid
+    c.globalAlpha = 0.2;
     c.fillStyle = PALETTE.batikDeep;
     for (let gx = 90; gx < FIELD.width; gx += 150) {
       for (let gy = 150; gy < FIELD.height; gy += 150) {
@@ -61,10 +61,10 @@ export function createRenderer(canvas) {
       }
     }
     c.globalAlpha = 1;
-    // centre medallion, very faint
-    c.globalAlpha = 0.07;
+    // centre medallion
+    c.globalAlpha = 0.14;
     c.strokeStyle = PALETTE.batikDeep;
-    c.lineWidth = 4;
+    c.lineWidth = 5;
     c.beginPath();
     c.arc(640, 400, 120, 0, Math.PI * 2);
     c.stroke();
@@ -143,6 +143,10 @@ export function createRenderer(canvas) {
     const { table } = world;
     // playfield
     context.drawImage(batik, 0, 0);
+    // inner edge shade: darkens the field's rim so the table reads as a bounded object
+    context.strokeStyle = 'rgba(60,40,20,0.22)';
+    context.lineWidth = 26;
+    context.strokeRect(13, 13, FIELD.width - 26, FIELD.height - 26);
     // orbit rail (top): dashed teal arc the launched ball rides
     context.strokeStyle = PALETTE.ramp;
     context.globalAlpha = 0.55;
@@ -155,24 +159,63 @@ export function createRenderer(canvas) {
     context.stroke();
     context.setLineDash([]);
     context.globalAlpha = 1;
-    // ramps: teal rails with arrowheads
+    // ramps: a wide translucent band so the ramp reads at a glance, a bright
+    // rail on top, chevrons pointing up the arc, and a glowing mouth ring
     for (const ramp of table.ramps) {
-      context.strokeStyle = PALETTE.ramp;
-      context.lineWidth = 6;
-      context.globalAlpha = 0.75 + ramp.lit * 0.25;
-      context.beginPath();
       const a = ramp.arc;
+      context.strokeStyle = PALETTE.ramp;
+      context.globalAlpha = 0.16;
+      context.lineWidth = 20;
+      context.beginPath();
+      context.moveTo(a[0][0], a[0][1]);
+      for (let i = 1; i < a.length; i += 1) context.lineTo(a[i][0], a[i][1]);
+      context.stroke();
+      context.globalAlpha = 0.75 + ramp.lit * 0.25;
+      context.lineWidth = 7;
+      context.beginPath();
       context.moveTo(a[0][0], a[0][1]);
       for (let i = 1; i < a.length; i += 1) context.lineTo(a[i][0], a[i][1]);
       context.stroke();
       context.globalAlpha = 1;
-      // mouth ring
+      // chevrons up the arc
+      context.fillStyle = PALETTE.ramp;
+      for (let i = 1; i < a.length - 1; i += 1) {
+        const dx = a[i + 1][0] - a[i][0];
+        const dy = a[i + 1][1] - a[i][1];
+        const ang = Math.atan2(dy, dx);
+        context.save();
+        context.translate(a[i][0], a[i][1]);
+        context.rotate(ang);
+        context.beginPath();
+        context.moveTo(10, 0);
+        context.lineTo(-7, -7);
+        context.lineTo(-7, 7);
+        context.closePath();
+        context.fill();
+        context.restore();
+      }
+      // mouth ring (gold glow while the ramp is lit)
+      if (ramp.lit > 0) {
+        context.globalAlpha = 0.5 * ramp.lit;
+        context.strokeStyle = PALETTE.laneLit;
+        context.lineWidth = 6;
+        context.beginPath();
+        context.arc(ramp.mouth.x, ramp.mouth.y, ramp.mouth.r + 8, 0, Math.PI * 2);
+        context.stroke();
+        context.globalAlpha = 1;
+      }
       context.strokeStyle = PALETTE.ramp;
-      context.lineWidth = LINE.detail;
+      context.lineWidth = 3;
       context.beginPath();
       context.arc(ramp.mouth.x, ramp.mouth.y, ramp.mouth.r, 0, Math.PI * 2);
       context.stroke();
-      text('RAMP', ramp.mouth.x, ramp.mouth.y + 52, 15, PALETTE.ramp, 'center', 'bold');
+      context.font = `bold 18px ${FONT}`;
+      context.textAlign = 'center';
+      context.lineWidth = 4;
+      context.strokeStyle = 'rgba(20,12,6,0.85)';
+      context.strokeText('RAMP', ramp.mouth.x, ramp.mouth.y + 56);
+      context.fillStyle = PALETTE.ramp;
+      context.fillText('RAMP', ramp.mouth.x, ramp.mouth.y + 56);
     }
     // walls
     for (const w of table.walls) {
@@ -214,31 +257,43 @@ export function createRenderer(canvas) {
   function drawLanes(world) {
     for (const lane of world.table.lanes) {
       context.beginPath();
-      context.arc(lane.cx, lane.cy, 26, 0, Math.PI * 2);
-      context.fillStyle = lane.lit ? PALETTE.laneLit : 'rgba(138,122,90,0.25)';
+      context.arc(lane.cx, lane.cy, 30, 0, Math.PI * 2);
+      context.fillStyle = lane.lit ? PALETTE.laneLit : 'rgba(138,122,90,0.45)';
       context.fill();
       context.lineWidth = LINE.detail;
       context.strokeStyle = lane.lit ? '#fff3c4' : PALETTE.laneDim;
       context.stroke();
-      text(lane.letter, lane.cx, lane.cy + 9, 26, lane.lit ? '#241a12' : '#e8dcc0', 'center', 'bold');
+      text(lane.letter, lane.cx, lane.cy + 10, 30, lane.lit ? '#241a12' : '#4a3823', 'center', 'bold');
       if (lane.lit) {
-        context.globalAlpha = 0.35;
+        context.globalAlpha = 0.5;
         context.beginPath();
-        context.arc(lane.cx, lane.cy, 34, 0, Math.PI * 2);
+        context.arc(lane.cx, lane.cy, 42, 0, Math.PI * 2);
         context.fillStyle = PALETTE.laneLit;
         context.fill();
         context.globalAlpha = 1;
       }
     }
-    text('SPELL  BLORA  FOR  x2  MULTIPLIER', 510, 168, 14, PALETTE.muted, 'center', 'bold');
+    text('SPELL  BLORA  FOR  x2  MULTIPLIER', 510, 168, 17, '#6b5a3e', 'center', 'bold');
   }
 
   function drawBumpers(world) {
     for (const b of world.table.bumpers) {
+      // drop shadow, then a constant soft glow so bumpers always read as lit targets
+      context.globalAlpha = 0.28;
+      context.beginPath();
+      context.ellipse(b.x + 5, b.y + 7, b.r * 0.95, b.r * 0.9, 0, 0, Math.PI * 2);
+      context.fillStyle = '#241a12';
+      context.fill();
+      context.globalAlpha = 0.18;
+      context.beginPath();
+      context.arc(b.x, b.y, b.r + 10, 0, Math.PI * 2);
+      context.fillStyle = b.color;
+      context.fill();
+      context.globalAlpha = 1;
       if (b.lit > 0) {
-        context.globalAlpha = 0.3 * b.lit;
+        context.globalAlpha = 0.5 * b.lit;
         context.beginPath();
-        context.arc(b.x, b.y, b.r + 14, 0, Math.PI * 2);
+        context.arc(b.x, b.y, b.r + 22, 0, Math.PI * 2);
         context.fillStyle = b.color;
         context.fill();
         context.globalAlpha = 1;
@@ -258,7 +313,13 @@ export function createRenderer(canvas) {
       context.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 2);
       context.fillStyle = 'rgba(255,255,255,0.85)';
       context.fill();
-      text('+100', b.x, b.y + b.r + 18, 13, PALETTE.dark, 'center', 'bold');
+      context.font = `bold 16px ${FONT}`;
+      context.textAlign = 'center';
+      context.lineWidth = 4;
+      context.strokeStyle = 'rgba(20,12,6,0.85)';
+      context.strokeText('+100', b.x, b.y + b.r + 22);
+      context.fillStyle = PALETTE.dark;
+      context.fillText('+100', b.x, b.y + b.r + 22);
     }
   }
 
@@ -275,6 +336,10 @@ export function createRenderer(canvas) {
       context.lineWidth = LINE.detail;
       context.strokeStyle = '#241a12';
       context.stroke();
+      // thin gold edge so the targets read as targets even unlit
+      context.lineWidth = 1.5;
+      context.strokeStyle = PALETTE.goldTrim;
+      context.strokeRect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4);
       context.restore();
       if (t.lit) {
         context.globalAlpha = 0.3;
@@ -285,12 +350,20 @@ export function createRenderer(canvas) {
         context.globalAlpha = 1;
       }
     }
-    text('BATIK', 52, 480, 13, PALETTE.dark, 'center', 'bold');
+    text('BATIK', 52, 480, 15, PALETTE.dark, 'center', 'bold');
   }
 
   function drawSlings(world) {
     for (const s of world.table.slings) {
       const p = s.points;
+      // drop shadow, offset down-right
+      context.beginPath();
+      context.moveTo(p[0][0] + 4, p[0][1] + 6);
+      context.lineTo(p[1][0] + 4, p[1][1] + 6);
+      context.lineTo(p[2][0] + 4, p[2][1] + 6);
+      context.closePath();
+      context.fillStyle = 'rgba(36,26,18,0.25)';
+      context.fill();
       context.beginPath();
       context.moveTo(p[0][0], p[0][1]);
       context.lineTo(p[1][0], p[1][1]);
@@ -313,6 +386,7 @@ export function createRenderer(canvas) {
       const tipX = f.px + Math.cos(f.angle) * FLIPPER.length;
       const tipY = f.py + Math.sin(f.angle) * FLIPPER.length;
       context.lineCap = 'round';
+      line(f.px, f.py + 5, tipX, tipY + 5, 'rgba(36,26,18,0.3)', FLIPPER.radius * 2 + 4);
       line(f.px, f.py, tipX, tipY, '#241a12', FLIPPER.radius * 2 + 4);
       line(f.px, f.py, tipX, tipY, PALETTE.flipper, FLIPPER.radius * 2);
       context.beginPath();
@@ -330,15 +404,29 @@ export function createRenderer(canvas) {
   function drawBall(world) {
     const { particles, physics } = world;
     const ball = physics.ball;
+    // drop shadow, then a gold glow halo so the ball is findable at thumbnail size
+    context.globalAlpha = 0.22;
+    context.beginPath();
+    context.ellipse(ball.x + 4, ball.y + 6, BALL.radius * 0.95, BALL.radius * 0.9, 0, 0, Math.PI * 2);
+    context.fillStyle = '#241a12';
+    context.fill();
+    const halo = context.createRadialGradient(ball.x, ball.y, BALL.radius * 0.5, ball.x, ball.y, BALL.radius + 18);
+    halo.addColorStop(0, 'rgba(255,183,3,0.45)');
+    halo.addColorStop(1, 'rgba(255,183,3,0)');
+    context.globalAlpha = 1;
+    context.beginPath();
+    context.arc(ball.x, ball.y, BALL.radius + 18, 0, Math.PI * 2);
+    context.fillStyle = halo;
+    context.fill();
     // trail: oldest first, fading
     const tr = particles.trail;
     for (let i = 0; i < tr.length; i += 1) {
       const p = tr[i];
       if (p.x === 0 && p.y === 0) continue;
-      const a = (i / tr.length) * 0.35;
+      const a = (i / tr.length) * 0.45;
       context.globalAlpha = a;
       context.beginPath();
-      context.arc(p.x, p.y, BALL.radius * (0.4 + (i / tr.length) * 0.5), 0, Math.PI * 2);
+      context.arc(p.x, p.y, BALL.radius * (0.5 + (i / tr.length) * 0.55), 0, Math.PI * 2);
       context.fillStyle = PALETTE.ball;
       context.fill();
     }
@@ -412,29 +500,33 @@ export function createRenderer(canvas) {
 
   function drawHud(world, best) {
     const s = world.state;
-    // backbox bar
+    // backbox bar, taller so the score reads at thumbnail size
     context.fillStyle = PALETTE.hudBar;
-    context.fillRect(10, 10, FIELD.width - 20, 54);
-    line(10, 64, FIELD.width - 10, 64, PALETTE.hudLine, 2);
-    text('BLORA PINBALL', 28, 46, 24, PALETTE.goldTrim, 'left', 'bold');
-    text('BATIK TABLE', 28, 58, 11, PALETTE.muted, 'left', 'bold');
-    // score, big in the middle
-    text('SCORE', 640, 30, 14, PALETTE.muted, 'center', 'bold');
-    text(fmt(s.score), 640, 58, 34, PALETTE.text, 'center', 'bold');
-    // right: balls, best, multiplier
-    text('BEST ' + fmt(Math.max(best, s.score)), 1252, 30, 14, PALETTE.muted, 'right', 'bold');
+    context.fillRect(10, 10, FIELD.width - 20, 64);
+    line(10, 74, FIELD.width - 10, 74, PALETTE.hudLine, 2);
+    text('BLORA PINBALL', 28, 48, 26, PALETTE.goldTrim, 'left', 'bold');
+    text('BATIK TABLE', 28, 64, 11, PALETTE.muted, 'left', 'bold');
+    // score, big in the middle (label above the digits, never overlapping)
+    text('SCORE', 640, 26, 15, PALETTE.muted, 'center', 'bold');
+    text(fmt(s.score), 640, 68, 44, PALETTE.text, 'center', 'bold');
+    // right: balls, best
+    text('BEST ' + fmt(Math.max(best, s.score)), 1252, 32, 15, PALETTE.muted, 'right', 'bold');
     let balls = '';
     for (let i = 0; i < 3; i += 1) balls += i < s.ballsLeft ? '● ' : '○ ';
-    text('BALL ' + balls, 1252, 52, 16, PALETTE.text, 'right', 'bold');
+    text('BALL ' + balls, 1252, 58, 18, PALETTE.text, 'right', 'bold');
     if (s.multiplier > 1) {
       context.fillStyle = PALETTE.goldTrim;
       context.beginPath();
-      context.roundRect(880, 20, 64, 34, 8);
+      context.roundRect(872, 18, 80, 42, 8);
       context.fill();
-      text('x' + s.multiplier, 912, 45, 24, '#241a12', 'center', 'bold');
+      text('x' + s.multiplier, 912, 49, 28, '#241a12', 'center', 'bold');
     }
     if (s.combo >= 2) {
-      text(`COMBO x${s.combo}`, 400, 46, 20, '#ffb703', 'center', 'bold');
+      context.fillStyle = PALETTE.goldTrim;
+      context.beginPath();
+      context.roundRect(296, 18, 148, 42, 8);
+      context.fill();
+      text(`COMBO x${s.combo}`, 370, 49, 22, '#241a12', 'center', 'bold');
     }
   }
 

@@ -222,10 +222,12 @@ export function createWorld(random) {
       debug.ramp += 1;
       if (physics.ride) {
         // ride just started: light the ramp and play the sweep
+        if (physics.ride.ramp) physics.ride.ramp.lit = 1;
         audio.ramp();
       } else {
-        // ride finished: the ball ran the ramp
-        addScore(RAMP.points, 640, 200, 'ramp');
+        // ride finished: the ball ran the ramp (one popup only — addScore
+        // without coordinates so it does not spawn a second, overlapping one)
+        addScore(RAMP.points);
         particles.popup(640, 180, `RAMP +${RAMP.points * state.multiplier}`, '#0f766e', 26);
         particles.burst(640, 200, '#0f766e', 16, 280, 4);
       }
@@ -236,9 +238,10 @@ export function createWorld(random) {
     }
     if (events & EVENT_DRAIN) out |= loseBall();
 
-    // Glow decay on bumpers and slings.
+    // Glow decay on bumpers, slings and ramps.
     for (const b of table.bumpers) b.lit = Math.max(0, b.lit - dt * 2.2);
     for (const s of table.slings) s.lit = Math.max(0, s.lit - dt * 2.2);
+    for (const r of table.ramps) r.lit = Math.max(0, r.lit - dt * 1.4);
 
     particles.step(dt);
     audio.ambient(dt, !state.over);

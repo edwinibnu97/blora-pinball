@@ -7,7 +7,7 @@ export const FIELD = { width: 1280, height: 720 };
 /** The simulation's fixed step, in seconds: 120 updates a second whatever the display's rate. */
 export const STEP = 1 / 120;
 
-export const BALL = { radius: 9, gravity: 1500, maxSpeed: 1400, rest: 0.35 };
+export const BALL = { radius: 11, gravity: 1500, maxSpeed: 1400, rest: 0.35 };
 
 export const FLIPPER = {
   length: 100,
@@ -59,8 +59,8 @@ export const PALETTE = {
   cabinet: '#2e1c10',
   cabinetEdge: '#5b3a24',
   goldTrim: '#f2b705',
-  playfield: '#f5e6c8',
-  playfieldShade: '#e8d3a4',
+  playfield: '#f0d9a0',
+  playfieldShade: '#dec084',
   batikLine: '#c9a35f',
   batikDeep: '#8c5a2b',
   wall: '#3d2b1f',
